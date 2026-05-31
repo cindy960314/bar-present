@@ -1,0 +1,1612 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BarMatch — 找到最適合你的酒吧</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --black: #0D0D0D;
+    --deep-blue: #101828;
+    --gold: #D4AF37;
+    --gold-light: #F0D060;
+    --gold-dim: rgba(212,175,55,0.15);
+    --white: #FFFFFF;
+    --white-dim: rgba(255,255,255,0.07);
+    --white-mid: rgba(255,255,255,0.55);
+    --glass: rgba(255,255,255,0.06);
+    --glass-border: rgba(212,175,55,0.18);
+    --neon-blue: #00C9FF;
+    --neon-pink: #FF4ECD;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--black);
+    color: var(--white);
+    font-family: 'DM Sans', sans-serif;
+    overflow-x: hidden;
+    cursor: none;
+  }
+
+  /* Custom cursor */
+  .cursor {
+    position: fixed;
+    width: 12px; height: 12px;
+    background: var(--gold);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 9999;
+    transform: translate(-50%,-50%);
+    transition: transform 0.1s, width 0.2s, height 0.2s, background 0.2s;
+    mix-blend-mode: difference;
+  }
+  .cursor-ring {
+    position: fixed;
+    width: 36px; height: 36px;
+    border: 1.5px solid var(--gold);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 9998;
+    transform: translate(-50%,-50%);
+    transition: transform 0.12s ease-out, width 0.2s, height 0.2s, opacity 0.2s;
+    opacity: 0.5;
+  }
+
+  /* Noise overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.4;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--black); }
+  ::-webkit-scrollbar-thumb { background: var(--gold); border-radius: 2px; }
+
+  /* NAV */
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 5%;
+    background: rgba(13,13,13,0.6);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--glass-border);
+    transition: padding 0.3s;
+  }
+  nav.scrolled { padding: 14px 5%; }
+  .nav-logo {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.5rem;
+    font-weight: 900;
+    background: linear-gradient(90deg, var(--gold), var(--gold-light));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.04em;
+  }
+  .nav-links { display: flex; gap: 32px; list-style: none; }
+  .nav-links a {
+    color: var(--white-mid);
+    text-decoration: none;
+    font-size: 0.9rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    transition: color 0.2s;
+  }
+  .nav-links a:hover { color: var(--gold); }
+  .nav-cta {
+    padding: 9px 22px;
+    background: transparent;
+    border: 1.5px solid var(--gold);
+    color: var(--gold);
+    border-radius: 50px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: none;
+    transition: all 0.25s;
+  }
+  .nav-cta:hover {
+    background: var(--gold);
+    color: var(--black);
+    box-shadow: 0 0 20px rgba(212,175,55,0.4);
+  }
+
+  /* HERO */
+  #hero {
+    position: relative;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background: radial-gradient(ellipse at 60% 40%, #1a1000 0%, var(--deep-blue) 40%, var(--black) 100%);
+  }
+  .hero-bg-orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(100px);
+    pointer-events: none;
+  }
+  .orb1 {
+    width: 600px; height: 600px;
+    background: rgba(212,175,55,0.07);
+    top: -100px; right: -100px;
+    animation: floatOrb 8s ease-in-out infinite;
+  }
+  .orb2 {
+    width: 400px; height: 400px;
+    background: rgba(0,201,255,0.04);
+    bottom: -50px; left: -100px;
+    animation: floatOrb 10s ease-in-out infinite reverse;
+  }
+  .orb3 {
+    width: 250px; height: 250px;
+    background: rgba(255,78,205,0.04);
+    top: 30%; left: 30%;
+    animation: floatOrb 12s ease-in-out infinite;
+  }
+  @keyframes floatOrb {
+    0%,100% { transform: translate(0,0) scale(1); }
+    50% { transform: translate(30px,-30px) scale(1.05); }
+  }
+
+  /* Cocktail glass animation */
+  .cocktail-hero {
+    position: absolute;
+    right: 8%;
+    bottom: 0;
+    width: 320px;
+    opacity: 0;
+    animation: glassReveal 1.2s ease forwards 0.8s;
+  }
+  @keyframes glassReveal {
+    from { opacity: 0; transform: translateY(60px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .hero-content {
+    position: relative;
+    z-index: 2;
+    text-align: center;
+    max-width: 860px;
+    padding: 0 24px;
+  }
+  .hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 18px;
+    background: var(--gold-dim);
+    border: 1px solid var(--glass-border);
+    border-radius: 50px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--gold);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 28px;
+    backdrop-filter: blur(10px);
+    opacity: 0;
+    animation: fadeUp 0.8s ease forwards 0.2s;
+  }
+  .hero-badge::before {
+    content: '';
+    width: 6px; height: 6px;
+    background: var(--gold);
+    border-radius: 50%;
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.6); }
+  }
+
+  .hero-title {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(2.8rem, 7vw, 5.5rem);
+    font-weight: 900;
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    margin-bottom: 24px;
+    opacity: 0;
+    animation: fadeUp 0.8s ease forwards 0.4s;
+  }
+  .hero-title span {
+    background: linear-gradient(135deg, var(--gold) 0%, var(--gold-light) 50%, #FFA500 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .hero-sub {
+    font-size: clamp(1rem, 2.5vw, 1.2rem);
+    color: var(--white-mid);
+    font-weight: 300;
+    line-height: 1.7;
+    margin-bottom: 44px;
+    letter-spacing: 0.02em;
+    opacity: 0;
+    animation: fadeUp 0.8s ease forwards 0.6s;
+  }
+  .hero-btns {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+    flex-wrap: wrap;
+    opacity: 0;
+    animation: fadeUp 0.8s ease forwards 0.8s;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(30px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 16px 38px;
+    background: linear-gradient(135deg, var(--gold), #B8960C);
+    color: var(--black);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    border: none;
+    border-radius: 50px;
+    cursor: none;
+    transition: all 0.3s;
+    box-shadow: 0 4px 30px rgba(212,175,55,0.35);
+    position: relative;
+    overflow: hidden;
+  }
+  .btn-primary::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, var(--gold-light), var(--gold));
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .btn-primary:hover::before { opacity: 1; }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 40px rgba(212,175,55,0.5); }
+  .btn-primary span { position: relative; z-index: 1; }
+
+  .btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 15px 34px;
+    background: var(--glass);
+    border: 1.5px solid var(--glass-border);
+    color: var(--white);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 1rem;
+    font-weight: 500;
+    border-radius: 50px;
+    cursor: none;
+    transition: all 0.3s;
+    backdrop-filter: blur(10px);
+  }
+  .btn-ghost:hover {
+    background: rgba(255,255,255,0.1);
+    border-color: rgba(212,175,55,0.5);
+    transform: translateY(-2px);
+  }
+
+  .hero-scroll {
+    position: absolute;
+    bottom: 40px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    opacity: 0.4;
+    animation: fadeUp 1s ease forwards 1.5s, scrollBounce 2s ease-in-out infinite 2.5s;
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--white-mid);
+  }
+  .scroll-line {
+    width: 1px; height: 50px;
+    background: linear-gradient(to bottom, var(--gold), transparent);
+  }
+  @keyframes scrollBounce {
+    0%,100% { transform: translateX(-50%) translateY(0); }
+    50% { transform: translateX(-50%) translateY(8px); }
+  }
+
+  /* SVG Cocktail Glass */
+  .glass-svg-container {
+    position: absolute;
+    right: 6%;
+    bottom: 0;
+    width: min(280px, 28vw);
+    z-index: 1;
+    opacity: 0;
+    animation: glassReveal 1.4s cubic-bezier(0.22,1,0.36,1) forwards 1s;
+  }
+
+  /* INTRO SECTION */
+  #intro {
+    padding: 120px 5%;
+    position: relative;
+    background: linear-gradient(180deg, var(--black) 0%, var(--deep-blue) 50%, var(--black) 100%);
+  }
+  .section-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 16px;
+  }
+  .section-title {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-weight: 700;
+    line-height: 1.15;
+    margin-bottom: 20px;
+  }
+  .section-subtitle {
+    font-size: 1.05rem;
+    color: var(--white-mid);
+    line-height: 1.8;
+    max-width: 520px;
+    margin-bottom: 64px;
+  }
+
+  .intro-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 60px;
+    align-items: center;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  .intro-text {}
+  .pain-cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .pain-card {
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    border-radius: 16px;
+    padding: 24px;
+    backdrop-filter: blur(20px);
+    transition: all 0.35s;
+    position: relative;
+    overflow: hidden;
+  }
+  .pain-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(212,175,55,0.05), transparent);
+    opacity: 0;
+    transition: opacity 0.35s;
+  }
+  .pain-card:hover { transform: translateY(-5px); border-color: rgba(212,175,55,0.35); }
+  .pain-card:hover::before { opacity: 1; }
+  .pain-icon { font-size: 2rem; margin-bottom: 12px; display: block; }
+  .pain-title { font-weight: 600; font-size: 0.95rem; margin-bottom: 6px; }
+  .pain-desc { font-size: 0.82rem; color: var(--white-mid); line-height: 1.6; }
+
+  /* QUIZ SECTION */
+  #quiz {
+    padding: 100px 5%;
+    position: relative;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+  }
+  .quiz-bg {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at center, rgba(212,175,55,0.04) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .quiz-header {
+    text-align: center;
+    margin-bottom: 60px;
+    position: relative;
+    z-index: 2;
+  }
+
+  .quiz-container {
+    width: 100%;
+    max-width: 700px;
+    position: relative;
+    z-index: 2;
+  }
+
+  /* Progress */
+  .progress-wrap {
+    margin-bottom: 40px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .progress-bar-track {
+    flex: 1;
+    height: 3px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--gold), var(--gold-light));
+    border-radius: 10px;
+    transition: width 0.5s cubic-bezier(0.4,0,0.2,1);
+    box-shadow: 0 0 12px rgba(212,175,55,0.5);
+  }
+  .progress-label {
+    font-size: 0.8rem;
+    color: var(--gold);
+    font-weight: 600;
+    white-space: nowrap;
+    min-width: 50px;
+    text-align: right;
+  }
+
+  /* Question card */
+  .question-card {
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    border-radius: 24px;
+    padding: 48px 44px;
+    backdrop-filter: blur(30px);
+    position: relative;
+    overflow: hidden;
+  }
+  .question-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--gold), transparent);
+    opacity: 0.5;
+  }
+  .question-num {
+    font-size: 0.75rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--gold);
+    font-weight: 600;
+    margin-bottom: 20px;
+  }
+  .question-text {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1.3rem, 3vw, 1.75rem);
+    font-weight: 700;
+    line-height: 1.4;
+    margin-bottom: 36px;
+  }
+
+  .options-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .option-btn {
+    background: rgba(255,255,255,0.04);
+    border: 1.5px solid rgba(255,255,255,0.1);
+    border-radius: 14px;
+    padding: 18px 20px;
+    color: var(--white);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.93rem;
+    font-weight: 400;
+    text-align: left;
+    cursor: none;
+    transition: all 0.25s;
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    position: relative;
+    overflow: hidden;
+  }
+  .option-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(212,175,55,0.08), transparent);
+    opacity: 0;
+    transition: opacity 0.25s;
+  }
+  .option-btn:hover {
+    border-color: rgba(212,175,55,0.5);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(212,175,55,0.1);
+  }
+  .option-btn:hover::before { opacity: 1; }
+  .option-btn.selected {
+    border-color: var(--gold);
+    background: rgba(212,175,55,0.12);
+    box-shadow: 0 0 0 1px var(--gold), 0 8px 30px rgba(212,175,55,0.2);
+  }
+  .option-label {
+    width: 26px; height: 26px;
+    background: rgba(212,175,55,0.15);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--gold);
+    flex-shrink: 0;
+    transition: all 0.25s;
+  }
+  .option-btn:hover .option-label,
+  .option-btn.selected .option-label {
+    background: var(--gold);
+    color: var(--black);
+  }
+  .option-text { line-height: 1.5; }
+
+  /* Question transition */
+  .question-card.exit {
+    animation: slideOut 0.35s ease forwards;
+  }
+  .question-card.enter {
+    animation: slideIn 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards;
+  }
+  @keyframes slideOut {
+    to { opacity: 0; transform: translateX(-40px) scale(0.97); }
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(40px) scale(0.97); }
+    to { opacity: 1; transform: translateX(0) scale(1); }
+  }
+
+  /* RESULT SECTION */
+  #result {
+    display: none;
+    padding: 100px 5%;
+    position: relative;
+    min-height: 100vh;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+  }
+  #result.visible { display: flex; }
+
+  .result-reveal {
+    opacity: 0;
+    animation: resultReveal 1.2s cubic-bezier(0.22,1,0.36,1) forwards;
+  }
+  @keyframes resultReveal {
+    from { opacity: 0; transform: scale(0.85) translateY(40px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  .result-container {
+    max-width: 1100px;
+    width: 100%;
+    position: relative;
+    z-index: 2;
+  }
+  .result-header {
+    text-align: center;
+    margin-bottom: 60px;
+  }
+  .result-emoji {
+    font-size: 5rem;
+    display: block;
+    margin-bottom: 20px;
+    animation: emojiPop 0.6s cubic-bezier(0.34,1.56,0.64,1) forwards 0.4s;
+    opacity: 0;
+    transform: scale(0);
+  }
+  @keyframes emojiPop {
+    from { opacity: 0; transform: scale(0) rotate(-10deg); }
+    to { opacity: 1; transform: scale(1) rotate(0deg); }
+  }
+  .result-type-label {
+    font-size: 0.75rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 12px;
+    opacity: 0;
+    animation: fadeUp 0.6s ease forwards 0.6s;
+  }
+  .result-name {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(2.2rem, 6vw, 4rem);
+    font-weight: 900;
+    margin-bottom: 20px;
+    opacity: 0;
+    animation: fadeUp 0.6s ease forwards 0.7s;
+    background: linear-gradient(135deg, var(--white) 0%, var(--gold-light) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .result-desc {
+    font-size: 1.05rem;
+    color: var(--white-mid);
+    line-height: 1.8;
+    max-width: 620px;
+    margin: 0 auto 20px;
+    opacity: 0;
+    animation: fadeUp 0.6s ease forwards 0.8s;
+  }
+  .result-tags {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+    opacity: 0;
+    animation: fadeUp 0.6s ease forwards 0.9s;
+  }
+  .result-tag {
+    padding: 6px 16px;
+    background: var(--gold-dim);
+    border: 1px solid var(--glass-border);
+    border-radius: 50px;
+    font-size: 0.8rem;
+    color: var(--gold);
+    font-weight: 500;
+  }
+  .result-reason {
+    display: inline-block;
+    font-size: 0.9rem;
+    color: var(--white-mid);
+    line-height: 1.7;
+    max-width: 600px;
+    margin: 0 auto 60px;
+    opacity: 0;
+    animation: fadeUp 0.6s ease forwards 1s;
+    font-style: italic;
+    border-left: 2px solid var(--gold);
+    padding-left: 16px;
+    text-align: left;
+  }
+
+  /* Bar cards */
+  .bars-title {
+    text-align: center;
+    font-family: 'Playfair Display', serif;
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin-bottom: 32px;
+    color: var(--white-mid);
+    opacity: 0;
+    animation: fadeUp 0.6s ease forwards 1.1s;
+  }
+  .bar-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+    opacity: 0;
+    animation: fadeUp 0.8s ease forwards 1.2s;
+  }
+  .bar-card {
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    border-radius: 20px;
+    overflow: hidden;
+    transition: all 0.4s cubic-bezier(0.34,1.56,0.64,1);
+    backdrop-filter: blur(20px);
+    position: relative;
+  }
+  .bar-card:hover {
+    transform: translateY(-12px) scale(1.02);
+    border-color: rgba(212,175,55,0.4);
+    box-shadow: 0 30px 60px rgba(0,0,0,0.5), 0 0 30px rgba(212,175,55,0.1);
+  }
+  .bar-card-img {
+    width: 100%;
+    height: 180px;
+    object-fit: cover;
+    display: block;
+    background: linear-gradient(135deg, #1a1a2e, #16213e);
+    position: relative;
+    overflow: hidden;
+  }
+  .bar-card-img-bg {
+    width: 100%;
+    height: 180px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 3.5rem;
+    position: relative;
+  }
+  .bar-card-img-bg::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.6) 100%);
+  }
+  .bar-card-body { padding: 20px 22px; }
+  .bar-card-type {
+    font-size: 0.72rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--gold);
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .bar-card-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.15rem;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .bar-card-desc {
+    font-size: 0.83rem;
+    color: var(--white-mid);
+    line-height: 1.6;
+    margin-bottom: 14px;
+  }
+  .bar-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .bar-rating {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--gold);
+  }
+  .bar-vibe {
+    font-size: 0.75rem;
+    color: var(--white-mid);
+    padding: 4px 10px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 20px;
+  }
+
+  .result-actions {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+    margin-top: 50px;
+    flex-wrap: wrap;
+    opacity: 0;
+    animation: fadeUp 0.6s ease forwards 1.4s;
+  }
+
+  /* FOOTER */
+  footer {
+    padding: 60px 5%;
+    background: var(--deep-blue);
+    border-top: 1px solid var(--glass-border);
+    position: relative;
+  }
+  .footer-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr 1fr;
+    gap: 50px;
+    margin-bottom: 50px;
+  }
+  .footer-brand {}
+  .footer-logo {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.8rem;
+    font-weight: 900;
+    background: linear-gradient(90deg, var(--gold), var(--gold-light));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 14px;
+  }
+  .footer-tagline {
+    font-size: 0.88rem;
+    color: var(--white-mid);
+    line-height: 1.7;
+    max-width: 260px;
+  }
+  .footer-col-title {
+    font-size: 0.75rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--gold);
+    font-weight: 600;
+    margin-bottom: 20px;
+  }
+  .footer-links { list-style: none; }
+  .footer-links li { margin-bottom: 12px; }
+  .footer-links a {
+    color: var(--white-mid);
+    text-decoration: none;
+    font-size: 0.9rem;
+    transition: color 0.2s;
+  }
+  .footer-links a:hover { color: var(--white); }
+  .social-icons {
+    display: flex;
+    gap: 14px;
+    margin-top: 20px;
+  }
+  .social-icon {
+    width: 40px; height: 40px;
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    transition: all 0.25s;
+    cursor: none;
+    text-decoration: none;
+  }
+  .social-icon:hover {
+    background: rgba(212,175,55,0.15);
+    border-color: rgba(212,175,55,0.4);
+    transform: translateY(-3px);
+  }
+  .footer-bottom {
+    max-width: 1200px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 30px;
+    border-top: 1px solid rgba(255,255,255,0.05);
+    font-size: 0.82rem;
+    color: rgba(255,255,255,0.3);
+  }
+
+  /* Neon glow effects */
+  .neon-line {
+    position: absolute;
+    pointer-events: none;
+  }
+
+  /* Floating particles */
+  .particles {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .particle {
+    position: absolute;
+    width: 2px; height: 2px;
+    background: var(--gold);
+    border-radius: 50%;
+    animation: particleFloat linear infinite;
+    opacity: 0;
+  }
+  @keyframes particleFloat {
+    0% { transform: translateY(100vh) translateX(0); opacity: 0; }
+    10% { opacity: 0.6; }
+    90% { opacity: 0.6; }
+    100% { transform: translateY(-100px) translateX(30px); opacity: 0; }
+  }
+
+  /* Neon text glow effect */
+  .neon-glow {
+    text-shadow: 0 0 10px rgba(212,175,55,0.5), 0 0 30px rgba(212,175,55,0.2);
+  }
+
+  /* Loading overlay for result reveal */
+  .reveal-overlay {
+    position: fixed;
+    inset: 0;
+    background: var(--black);
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 20px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+  }
+  .reveal-overlay.active {
+    opacity: 1;
+    pointer-events: all;
+  }
+  .reveal-overlay.fade-out {
+    animation: overlayFadeOut 0.6s ease forwards;
+  }
+  @keyframes overlayFadeOut {
+    to { opacity: 0; }
+  }
+  .reveal-text {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--gold);
+    animation: revealTextPulse 1.5s ease-in-out infinite;
+  }
+  @keyframes revealTextPulse {
+    0%,100% { opacity: 0.4; transform: scale(1); }
+    50% { opacity: 1; transform: scale(1.05); }
+  }
+  .reveal-spinner {
+    width: 60px; height: 60px;
+    border: 2px solid rgba(212,175,55,0.15);
+    border-top-color: var(--gold);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .intro-grid { grid-template-columns: 1fr; gap: 40px; }
+    .bar-cards-grid { grid-template-columns: 1fr 1fr; }
+    .options-grid { grid-template-columns: 1fr; }
+    .footer-inner { grid-template-columns: 1fr 1fr; gap: 36px; }
+    .glass-svg-container { display: none; }
+    .cocktail-hero { display: none; }
+  }
+  @media (max-width: 600px) {
+    .bar-cards-grid { grid-template-columns: 1fr; }
+    .pain-cards { grid-template-columns: 1fr; }
+    .footer-inner { grid-template-columns: 1fr; gap: 28px; }
+    .question-card { padding: 32px 24px; }
+    nav .nav-links { display: none; }
+    .footer-bottom { flex-direction: column; gap: 10px; text-align: center; }
+  }
+
+  /* Glassmorphism decorative rings */
+  .deco-ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 1px solid rgba(212,175,55,0.06);
+    pointer-events: none;
+  }
+
+  /* Shimmer on cards hover */
+  .bar-card::after {
+    content: '';
+    position: absolute;
+    top: -50%;
+    left: -50%;
+    width: 60%;
+    height: 200%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.03), transparent);
+    transform: rotate(20deg) translateX(-100%);
+    transition: transform 0.6s;
+  }
+  .bar-card:hover::after {
+    transform: rotate(20deg) translateX(400%);
+  }
+
+  /* Animated cocktail SVG */
+  .pour-drops .drop {
+    opacity: 0;
+    animation: dropFall 2s ease-in infinite;
+  }
+  .pour-drops .drop:nth-child(1) { animation-delay: 0s; }
+  .pour-drops .drop:nth-child(2) { animation-delay: 0.4s; }
+  .pour-drops .drop:nth-child(3) { animation-delay: 0.8s; }
+  @keyframes dropFall {
+    0% { opacity: 0; transform: translateY(0); }
+    20% { opacity: 1; }
+    80% { opacity: 1; }
+    100% { opacity: 0; transform: translateY(20px); }
+  }
+  .liquid-fill { animation: liquidRise 3s ease forwards 1.5s; }
+  @keyframes liquidRise {
+    from { transform: scaleY(0); transform-origin: bottom; }
+    to { transform: scaleY(1); transform-origin: bottom; }
+  }
+
+  /* Neon border glow animation */
+  @keyframes neonBorder {
+    0%,100% { box-shadow: 0 0 5px rgba(212,175,55,0.3); }
+    50% { box-shadow: 0 0 20px rgba(212,175,55,0.6), 0 0 40px rgba(212,175,55,0.2); }
+  }
+  .quiz-container .question-card {
+    animation: neonBorder 4s ease-in-out infinite;
+  }
+</style>
+</head>
+<body>
+
+<!-- Custom Cursor -->
+<div class="cursor" id="cursor"></div>
+<div class="cursor-ring" id="cursorRing"></div>
+
+<!-- Loading Overlay for Result -->
+<div class="reveal-overlay" id="revealOverlay">
+  <div class="reveal-spinner"></div>
+  <div class="reveal-text">正在分析你的微醺人格…</div>
+</div>
+
+<!-- NAV -->
+<nav id="navbar">
+  <div class="nav-logo">BarMatch</div>
+  <ul class="nav-links">
+    <li><a href="#intro">關於</a></li>
+    <li><a href="#quiz">開始測驗</a></li>
+  </ul>
+  <button class="nav-cta" onclick="scrollToQuiz()">開始測驗</button>
+</nav>
+
+<!-- HERO -->
+<section id="hero">
+  <div class="particles" id="particles"></div>
+  <div class="hero-bg-orb orb1"></div>
+  <div class="hero-bg-orb orb2"></div>
+  <div class="hero-bg-orb orb3"></div>
+  <div class="deco-ring" style="width:600px;height:600px;top:50%;left:50%;transform:translate(-50%,-50%)"></div>
+  <div class="deco-ring" style="width:900px;height:900px;top:50%;left:50%;transform:translate(-50%,-50%)"></div>
+
+  <div class="hero-content">
+    <div class="hero-badge">🍸 人格測驗 × 酒吧推薦</div>
+    <h1 class="hero-title">找到最適合<br><span>你的酒吧</span></h1>
+    <p class="hero-sub">透過人格測驗探索你的微醺人格<br>讓每一夜都值得記憶</p>
+    <div class="hero-btns">
+      <button class="btn-primary" onclick="scrollToQuiz()">
+        <span>✦ 開始測驗</span>
+      </button>
+      <button class="btn-ghost" onclick="document.getElementById('intro').scrollIntoView({behavior:'smooth'})">
+        了解更多
+      </button>
+    </div>
+  </div>
+
+  <!-- Animated Cocktail Glass SVG -->
+  <div class="glass-svg-container">
+    <svg viewBox="0 0 200 320" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Pour drops -->
+      <g class="pour-drops">
+        <ellipse class="drop" cx="100" cy="10" rx="3" ry="5" fill="#D4AF37" opacity="0.8"/>
+        <ellipse class="drop" cx="95" cy="5" rx="2" ry="4" fill="#D4AF37" opacity="0.6"/>
+        <ellipse class="drop" cx="105" cy="8" rx="2.5" ry="4" fill="#D4AF37" opacity="0.7"/>
+      </g>
+      <!-- Glass body -->
+      <path d="M40 30 L100 160 L160 30 Z" stroke="rgba(212,175,55,0.4)" stroke-width="1.5" fill="none"/>
+      <!-- Liquid fill -->
+      <g class="liquid-fill">
+        <path d="M62 100 L100 160 L138 100 Z" fill="rgba(212,175,55,0.15)"/>
+        <path d="M55 80 L100 160 L145 80 Q130 75 100 78 Q70 75 55 80 Z" fill="rgba(212,175,55,0.08)"/>
+      </g>
+      <!-- Glass outline top -->
+      <path d="M40 30 L160 30" stroke="rgba(212,175,55,0.3)" stroke-width="1.5"/>
+      <!-- Stem -->
+      <line x1="100" y1="160" x2="100" y2="230" stroke="rgba(212,175,55,0.4)" stroke-width="1.5"/>
+      <!-- Base -->
+      <path d="M65 230 Q100 240 135 230" stroke="rgba(212,175,55,0.4)" stroke-width="1.5" fill="none"/>
+      <path d="M55 245 Q100 258 145 245" stroke="rgba(212,175,55,0.3)" stroke-width="1.5" fill="none"/>
+      <!-- Garnish: olive on pick -->
+      <line x1="115" y1="60" x2="145" y2="40" stroke="rgba(212,175,55,0.5)" stroke-width="1"/>
+      <circle cx="145" cy="38" r="5" fill="rgba(100,180,80,0.6)" stroke="rgba(212,175,55,0.4)" stroke-width="1"/>
+      <!-- Rim highlight -->
+      <path d="M42 32 Q100 22 158 32" stroke="rgba(255,255,255,0.15)" stroke-width="1" fill="none"/>
+      <!-- Glass shine -->
+      <path d="M55 50 L65 140" stroke="rgba(255,255,255,0.06)" stroke-width="6" stroke-linecap="round"/>
+    </svg>
+  </div>
+
+  <div class="hero-scroll">
+    <span>Scroll</span>
+    <div class="scroll-line"></div>
+  </div>
+</section>
+
+<!-- INTRO SECTION -->
+<section id="intro">
+  <div class="intro-grid">
+    <div class="intro-text">
+      <div class="section-label">為什麼需要 BarMatch?</div>
+      <h2 class="section-title">每個人都值得<br>屬於自己的那間酒吧</h2>
+      <p class="section-subtitle">台北有上千間酒吧，每間都有不同個性。你不再需要靠運氣踩雷，讓 BarMatch 幫你找到最對味的夜晚。<br>A114070093李于瑄 期末發表＆簡報製作<br>
+A114070087陳逸琳 主題發想＆簡報製作<br>A114070027許家榆 網站製作＆簡報製作</p>
+      <button class="btn-primary" onclick="scrollToQuiz()">
+        <span>✦ 立刻找到我的酒吧</span>
+      </button>
+    </div>
+    <div class="pain-cards">
+      <div class="pain-card">
+        <span class="pain-icon">🤷‍♀️</span>
+        <div class="pain-title">不知道去哪</div>
+        <div class="pain-desc">每次出門前在 Google 翻半小時，最後還是去老地方</div>
+      </div>
+      <div class="pain-card">
+        <span class="pain-icon">🌀</span>
+        <div class="pain-title">風格太多難選擇</div>
+        <div class="pain-desc">Speakeasy、Craft Beer、Club Bar... 根本不知道差在哪</div>
+      </div>
+      <div class="pain-card">
+        <span class="pain-icon">💸</span>
+        <div class="pain-title">容易踩雷</div>
+        <div class="pain-desc">花了一晚的時間與錢，卻在一個完全不適合自己的地方</div>
+      </div>
+      <div class="pain-card">
+        <span class="pain-icon">✨</span>
+        <div class="pain-title">找不到對的氛圍</div>
+        <div class="pain-desc">想要安靜聊天，卻被拉進派對現場。個性不符，無法盡興</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- QUIZ SECTION -->
+<section id="quiz">
+  <div class="quiz-bg"></div>
+  <div class="quiz-header">
+    <div class="section-label">人格測驗</div>
+    <h2 class="section-title" style="text-align:center">發現你的微醺人格</h2>
+    <p class="section-subtitle" style="margin:0 auto;text-align:center">10 個問題，揭開你的酒吧靈魂</p>
+  </div>
+  <div class="quiz-container" id="quizContainer">
+    <div class="progress-wrap">
+      <div class="progress-bar-track">
+        <div class="progress-bar-fill" id="progressFill" style="width:0%"></div>
+      </div>
+      <div class="progress-label" id="progressLabel">0 / 10</div>
+    </div>
+    <div class="question-card" id="questionCard">
+      <!-- Injected by JS -->
+    </div>
+  </div>
+</section>
+
+<!-- RESULT SECTION -->
+<section id="result">
+  <div class="result-container result-reveal" id="resultContainer">
+    <div class="result-header">
+      <span class="result-emoji" id="resultEmoji"></span>
+      <div class="result-type-label">你的微醺人格</div>
+      <h2 class="result-name" id="resultName"></h2>
+      <p class="result-desc" id="resultDesc"></p>
+      <div class="result-tags" id="resultTags"></div>
+      <p class="result-reason" id="resultReason"></p>
+    </div>
+    <div class="bars-title">為你精選的三間酒吧</div>
+    <div class="bar-cards-grid" id="barCardsGrid"></div>
+    <div class="result-actions">
+      <button class="btn-primary" onclick="restartQuiz()">
+        <span>↩ 重新測驗</span>
+      </button>
+      <button class="btn-ghost" onclick="shareResult()">
+        🔗 分享結果
+      </button>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <div class="footer-logo">BarMatch</div>
+      <p class="footer-tagline">透過人格測驗，幫助你在台北找到最適合自己個性的酒吧。讓每個夜晚都成為一段值得回憶的故事。</p>
+      <div class="social-icons">
+        <a class="social-icon" href="#" title="Instagram">📸</a>
+        <a class="social-icon" href="#" title="Facebook">📘</a>
+        <a class="social-icon" href="#" title="Twitter">🐦</a>
+        <a class="social-icon" href="#" title="LINE">💬</a>
+      </div>
+    </div>
+    <div>
+      <div class="footer-col-title">About</div>
+      <ul class="footer-links">
+        <li><a href="#">關於 BarMatch</a></li>
+        <li><a href="#">我們的故事</a></li>
+        <li><a href="#">酒吧合作</a></li>
+        <li><a href="#">媒體報導</a></li>
+      </ul>
+    </div>
+    <div>
+      <div class="footer-col-title">探索</div>
+      <ul class="footer-links">
+        <li><a href="#quiz">人格測驗</a></li>
+        <li><a href="#">酒吧地圖</a></li>
+        <li><a href="#">調酒指南</a></li>
+        <li><a href="#">夜生活專欄</a></li>
+      </ul>
+    </div>
+    <div>
+      <div class="footer-col-title">Contact</div>
+      <ul class="footer-links">
+        <li><a href="#">聯絡我們</a></li>
+        <li><a href="#">合作洽談</a></li>
+        <li><a href="#">隱私權政策</a></li>
+        <li><a href="#">使用條款</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <span>© 2026 BarMatch. All rights reserved.</span>
+    <span>Made with 🍸 in Taipei</span>
+  </div>
+</footer>
+
+<script>
+// ========= DATA =========
+const questions = [
+  {
+    text: "理想的週末夜晚是？",
+    options: [
+      { label: "A", text: "跟一大群朋友狂歡到天亮", type: "party" },
+      { label: "B", text: "找閨蜜或老友，安靜喝酒深聊", type: "chill" },
+      { label: "C", text: "聽現場爵士或獨立音樂演出", type: "culture" },
+      { label: "D", text: "獨自坐在高樓吧台，欣賞夜景發呆", type: "romantic" }
+    ]
+  },
+  {
+    text: "你點酒的方式是？",
+    options: [
+      { label: "A", text: "啤酒或調酒隨便，不挑剔，氣氛最重要", type: "party" },
+      { label: "B", text: "慢慢看酒單，問調酒師推薦什麼", type: "craft" },
+      { label: "C", text: "點一杯從沒喝過的，追求新奇體驗", type: "social" },
+      { label: "D", text: "有固定最愛的酒，不換", type: "chill" }
+    ]
+  },
+  {
+    text: "進入酒吧後，你會先做什麼？",
+    options: [
+      { label: "A", text: "直衝舞池或音響最強的地方", type: "party" },
+      { label: "B", text: "找個角落坐下，觀察四周", type: "chill" },
+      { label: "C", text: "直奔吧台，跟調酒師聊天", type: "craft" },
+      { label: "D", text: "先拍照打卡，發限時動態", type: "romantic" }
+    ]
+  },
+  {
+    text: "什麼樣的音樂讓你最放鬆？",
+    options: [
+      { label: "A", text: "High Energy EDM / House", type: "party" },
+      { label: "B", text: "輕柔 Lo-fi / Bossa Nova", type: "chill" },
+      { label: "C", text: "爵士 / Indie / 現場演出", type: "culture" },
+      { label: "D", text: "R&B / Neo Soul", type: "romantic" }
+    ]
+  },
+  {
+    text: "你最常跟誰出去喝酒？",
+    options: [
+      { label: "A", text: "一大群人，越多越好", type: "party" },
+      { label: "B", text: "固定的兩三個老朋友", type: "chill" },
+      { label: "C", text: "認識不久但很有趣的新朋友", type: "social" },
+      { label: "D", text: "另一半或心儀的對象", type: "romantic" }
+    ]
+  },
+  {
+    text: "你覺得一間酒吧最重要的是？",
+    options: [
+      { label: "A", text: "人多熱鬧、氛圍 High", type: "party" },
+      { label: "B", text: "調酒品質與調酒師的專業", type: "craft" },
+      { label: "C", text: "空間設計與拍照美感", type: "romantic" },
+      { label: "D", text: "不吵雜，可以好好說話", type: "chill" }
+    ]
+  },
+  {
+    text: "如果你是一種調酒，你會是？",
+    options: [
+      { label: "A", text: "Tequila Sunrise — 熱情奔放", type: "party" },
+      { label: "B", text: "Old Fashioned — 低調有品味", type: "craft" },
+      { label: "C", text: "Aperol Spritz — 輕鬆社交", type: "social" },
+      { label: "D", text: "Negroni — 複雜而迷人", type: "culture" }
+    ]
+  },
+  {
+    text: "下班後你最想做的事是？",
+    options: [
+      { label: "A", text: "立刻打給朋友，約出去放電", type: "party" },
+      { label: "B", text: "回家換上最舒服的衣服再出門", type: "chill" },
+      { label: "C", text: "查新開的酒吧，計畫探訪", type: "social" },
+      { label: "D", text: "一個人先喝一杯，讓思緒沉澱", type: "craft" }
+    ]
+  },
+  {
+    text: "你對夜晚的想像是？",
+    options: [
+      { label: "A", text: "能量爆炸，打破極限，明天再說", type: "party" },
+      { label: "B", text: "微微醺意，星光、話語，時間靜止", type: "romantic" },
+      { label: "C", text: "有點神秘，有點故事，有點共鳴", type: "culture" },
+      { label: "D", text: "自在，做自己，不需要表演", type: "chill" }
+    ]
+  },
+  {
+    text: "這趟夜晚結束時，你希望？",
+    options: [
+      { label: "A", text: "精疲力盡地回家，睡前還在傻笑", type: "party" },
+      { label: "B", text: "喝到一杯從沒喝過的絕妙調酒", type: "craft" },
+      { label: "C", text: "帶著一個新認識的有趣靈魂回家", type: "social" },
+      { label: "D", text: "有一刻，感覺自己活在電影場景裡", type: "romantic" }
+    ]
+  }
+];
+
+const personalities = {
+  craft: {
+    emoji: "🍸",
+    name: "品味調酒家",
+    desc: "你對生活有自己的堅持，細節決定一切。你不追潮流，你創造品味。走進一間酒吧，你的眼神直奔吧台後方——那些排列整齊的烈酒，那雙穩定而優雅的手。",
+    tags: ["Speakeasy", "精釀調酒", "低調奢華", "Old Fashioned"],
+    reason: "你在意的不只是喝什麼，而是誰為你調、用什麼哲學調。一間有靈魂的酒吧，是你的廟。",
+    bars: [
+      { name: "Draft Land", type: "Tap Cocktail Bar", desc: "全台最具代表性的精釀調酒吧，每款調酒都是藝術品，吧台本身就是一場表演。", rating: "4.9", vibe: "品飲殿堂", emoji: "🥂" },
+      { name: "Alchemy Bar", type: "Speakeasy Cocktail", desc: "隱身市區的秘密空間，調酒師帶你走過一段關於烈酒歷史與風味的私密旅程。", rating: "4.8", vibe: "低調奢華", emoji: "🔮" },
+      { name: "MOOD Bar", type: "Modern Mixology", desc: "以情緒為主題的創意調酒，每一杯都有故事，每個夜晚都是不同的章節。", rating: "4.7", vibe: "感性精緻", emoji: "🍷" }
+    ]
+  },
+  chill: {
+    emoji: "🛋️",
+    name: "微醺放鬆派",
+    desc: "你不需要人群，也不需要熱鬧。你需要的是一個真正可以放下手機、讓肩膀放鬆的地方。微醺，是你的解毒劑，不是目的，而是過程中的一種溫柔。",
+    tags: ["溫馨小酒館", "靜謐風格", "深夜酒吧", "放鬆至上"],
+    reason: "最好的夜晚不需要記憶，只需要一杯剛好的酒，一把舒適的椅子，和不需要說話也不尷尬的空間。",
+    bars: [
+      { name: "The Stranger", type: "Neighborhood Bar", desc: "台北東區巷弄裡的深夜避難所，昏黃燈光、爵士背景樂，適合一個人或兩個人的夜晚。", rating: "4.8", vibe: "深夜慰藉", emoji: "🌙" },
+      { name: "Somewhere Bar", type: "Lounge Bar", desc: "低調的社區型酒吧，沒有喧鬧、沒有表演，只有一杯手工調酒和真實的對話。", rating: "4.7", vibe: "安靜舒適", emoji: "🕯️" },
+      { name: "Bar Wolke", type: "Cozy Whisky Bar", desc: "以威士忌為主的溫柔空間，每一瓶背後都有調酒師親口解說的故事。", rating: "4.9", vibe: "暖意十足", emoji: "🥃" }
+    ]
+  },
+  party: {
+    emoji: "🎉",
+    name: "派對狂歡派",
+    desc: "你是那種一進場就讓能量傳染給所有人的人。你不喝酒是因為需要，你喝酒是因為喝酒讓一切更好玩。夜晚的存在，就是為了被你燒盡。",
+    tags: ["夜店", "Club Bar", "高能量", "派對動物"],
+    reason: "你最開心的時刻，是在凌晨兩點，音樂震得心臟一起跳，周圍都是笑著跳舞的人。",
+    bars: [
+      { name: "OMNI Club", type: "Club & Live Bar", desc: "台灣頂級夜店體驗，頂尖 DJ 陣容與壯觀視覺效果，讓你的夜晚成為傳說。", rating: "4.9", vibe: "傳說等級", emoji: "🔥" },
+      { name: "Elektro", type: "Electronic Music Bar", desc: "地下電子音樂場景的聖地，來這裡你不需要說話，只需要讓身體決定一切。", rating: "4.8", vibe: "地下靈魂", emoji: "⚡" },
+      { name: "BARCODE", type: "Party Bar", desc: "兼具視覺衝擊與音樂能量，每週末的派對讓你覺得人生就該這樣過。", rating: "4.7", vibe: "全力燃燒", emoji: "🎊" }
+    ]
+  },
+  romantic: {
+    emoji: "🌃",
+    name: "浪漫夜景派",
+    desc: "你活在美感之中。夜晚的城市輪廓、窗外閃爍的燈光、杯緣的水霧——這些細節對你來說比任何調酒都重要。你來酒吧，不只是喝酒，是體驗一種氛圍。",
+    tags: ["空中酒吧", "夜景吧台", "美感設計", "浪漫氛圍"],
+    reason: "你需要的不是最貴的酒，而是一個讓你能靜靜看著這座城市、感受自己存在的地方。",
+    bars: [
+      { name: "Amba Lounge", type: "Rooftop Bar", desc: "台北市區制高點，360 度夜景讓你在一杯酒的時間裡看遍整個城市的光與影。", rating: "4.9", vibe: "絕景制高點", emoji: "🌆" },
+      { name: "SKY BAR 46", type: "Sky Lounge", desc: "46 樓的玻璃吧台，夜空就是你的吊頂，調酒師的動作與城市燈火交相輝映。", rating: "4.8", vibe: "天際線約會", emoji: "✨" },
+      { name: "L'Air Bar", type: "Design Cocktail Bar", desc: "室內設計獲獎無數，每個角落都是精心設計的場景，讓你覺得自己活在電影裡。", rating: "4.7", vibe: "電影場景感", emoji: "🎬" }
+    ]
+  },
+  social: {
+    emoji: "🤝",
+    name: "社交冒險家",
+    desc: "你喝酒不只是為了喝，而是為了認識新的人、聽新的故事、打開新的可能性。你在酒吧裡永遠能認識到有趣的人，因為你本身就是那個最有趣的人。",
+    tags: ["社交型酒吧", "Bar Hopping", "新奇體驗", "探索者"],
+    reason: "你的名片就是你的個性。你今晚不知道會遇到誰，但你確定一定會記得這個夜晚。",
+    bars: [
+      { name: "The Spot", type: "Social Bar", desc: "台北最有活力的社交酒吧，固定辦理主題夜活動，每次來都是全新的體驗和全新的面孔。", rating: "4.8", vibe: "探索新奇", emoji: "🧭" },
+      { name: "Bar Caffe Bene", type: "Cocktail & Social Hub", desc: "結合咖啡文化與調酒哲學的空間，白天是工作者的基地，入夜後成為靈魂獵人的聚場。", rating: "4.7", vibe: "靈魂共鳴", emoji: "💫" },
+      { name: "The Waiting Room", type: "Speakeasy Social Bar", desc: "進門需要密語，出門帶著新的故事。這裡是台北最神秘也最熱情的社交秘境。", rating: "4.9", vibe: "神秘相遇", emoji: "🚪" }
+    ]
+  },
+  culture: {
+    emoji: "🎷",
+    name: "文青療癒派",
+    desc: "你來酒吧不是為了逃避，是為了沉澱。現場音樂、詩集、一個懂藝術的調酒師，這些對你來說比喧嘩更有力量。你在尋找的，是共鳴而不是聲音。",
+    tags: ["Live Jazz", "文藝空間", "療癒型", "音樂酒吧"],
+    reason: "酒精讓你打開，音樂讓你說話，一首好的即興爵士樂，比任何心理諮商都更有療效。",
+    bars: [
+      { name: "Revolver", type: "Jazz & Vinyl Bar", desc: "黑膠唱片、爵士現場演出、黑暗美學——這裡是台北文藝靈魂的集散地。", rating: "4.9", vibe: "靈魂共振", emoji: "🎷" },
+      { name: "The Bookstore Bar", type: "Cultural Bar", desc: "一半是酒吧，一半是書店，調酒師也是詩人，每一杯都有一首詩在等你。", rating: "4.8", vibe: "文字與酒", emoji: "📖" },
+      { name: "Indulge Bistro", type: "Live Music Bar", desc: "每晚的現場表演都是驚喜，從爵士到民謠，配上精心設計的酒單，是靈魂的饗宴。", rating: "4.7", vibe: "藝術夜晚", emoji: "🎸" }
+    ]
+  }
+};
+
+// ========= STATE =========
+let current = 0;
+let scores = { craft: 0, chill: 0, party: 0, romantic: 0, social: 0, culture: 0 };
+let answering = false;
+
+// ========= CURSOR =========
+const cursor = document.getElementById('cursor');
+const cursorRing = document.getElementById('cursorRing');
+document.addEventListener('mousemove', e => {
+  cursor.style.left = e.clientX + 'px';
+  cursor.style.top = e.clientY + 'px';
+  setTimeout(() => {
+    cursorRing.style.left = e.clientX + 'px';
+    cursorRing.style.top = e.clientY + 'px';
+  }, 60);
+});
+document.addEventListener('mousedown', () => {
+  cursor.style.transform = 'translate(-50%,-50%) scale(0.6)';
+});
+document.addEventListener('mouseup', () => {
+  cursor.style.transform = 'translate(-50%,-50%) scale(1)';
+});
+
+// ========= NAVBAR =========
+window.addEventListener('scroll', () => {
+  document.getElementById('navbar').classList.toggle('scrolled', window.scrollY > 60);
+});
+
+// ========= PARTICLES =========
+function createParticles() {
+  const container = document.getElementById('particles');
+  for (let i = 0; i < 20; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.style.left = Math.random() * 100 + '%';
+    p.style.animationDuration = (8 + Math.random() * 12) + 's';
+    p.style.animationDelay = (Math.random() * 10) + 's';
+    p.style.width = p.style.height = (1 + Math.random() * 2) + 'px';
+    container.appendChild(p);
+  }
+}
+createParticles();
+
+// ========= QUIZ =========
+function renderQuestion() {
+  const q = questions[current];
+  const card = document.getElementById('questionCard');
+  card.classList.remove('enter');
+  void card.offsetWidth;
+  card.innerHTML = `
+    <div class="question-num">問題 ${current + 1} / ${questions.length}</div>
+    <div class="question-text">${q.text}</div>
+    <div class="options-grid">
+      ${q.options.map((opt, i) => `
+        <button class="option-btn" onclick="selectOption('${opt.type}', this)" data-idx="${i}">
+          <span class="option-label">${opt.label}</span>
+          <span class="option-text">${opt.text}</span>
+        </button>
+      `).join('')}
+    </div>
+  `;
+  card.classList.add('enter');
+  document.getElementById('progressFill').style.width = (current / questions.length * 100) + '%';
+  document.getElementById('progressLabel').textContent = `${current} / ${questions.length}`;
+}
+
+function selectOption(type, btn) {
+  if (answering) return;
+  answering = true;
+  btn.classList.add('selected');
+  scores[type]++;
+  setTimeout(() => {
+    const card = document.getElementById('questionCard');
+    card.classList.add('exit');
+    setTimeout(() => {
+      card.classList.remove('exit');
+      current++;
+      if (current < questions.length) {
+        answering = false;
+        renderQuestion();
+      } else {
+        showResult();
+      }
+    }, 350);
+  }, 500);
+}
+
+function showResult() {
+  document.getElementById('progressFill').style.width = '100%';
+  document.getElementById('progressLabel').textContent = `${questions.length} / ${questions.length}`;
+
+  const overlay = document.getElementById('revealOverlay');
+  overlay.classList.add('active');
+
+  setTimeout(() => {
+    overlay.classList.remove('active');
+    overlay.classList.add('fade-out');
+    setTimeout(() => { overlay.classList.remove('fade-out'); }, 600);
+
+    const topType = Object.keys(scores).reduce((a, b) => scores[a] > scores[b] ? a : b);
+    const p = personalities[topType];
+
+    document.getElementById('resultEmoji').textContent = p.emoji;
+    document.getElementById('resultName').textContent = p.name;
+    document.getElementById('resultDesc').textContent = p.desc;
+    document.getElementById('resultReason').textContent = p.reason;
+
+    const tagsEl = document.getElementById('resultTags');
+    tagsEl.innerHTML = p.tags.map(t => `<span class="result-tag">${t}</span>`).join('');
+
+    const barGrid = document.getElementById('barCardsGrid');
+    barGrid.innerHTML = p.bars.map(bar => `
+      <div class="bar-card">
+        <div class="bar-card-img-bg">${bar.emoji}</div>
+        <div class="bar-card-body">
+          <div class="bar-card-type">${bar.type}</div>
+          <div class="bar-card-name">${bar.name}</div>
+          <div class="bar-card-desc">${bar.desc}</div>
+          <div class="bar-card-footer">
+            <div class="bar-rating">⭐ ${bar.rating}</div>
+            <div class="bar-vibe">${bar.vibe}</div>
+          </div>
+        </div>
+      </div>
+    `).join('');
+
+    document.getElementById('quiz').style.display = 'none';
+    const resultEl = document.getElementById('result');
+    resultEl.classList.add('visible');
+    resultEl.scrollIntoView({ behavior: 'smooth' });
+
+    // Re-trigger animation
+    const rc = document.getElementById('resultContainer');
+    rc.classList.remove('result-reveal');
+    void rc.offsetWidth;
+    rc.classList.add('result-reveal');
+  }, 2800);
+}
+
+function restartQuiz() {
+  current = 0;
+  scores = { craft: 0, chill: 0, party: 0, romantic: 0, social: 0, culture: 0 };
+  answering = false;
+  document.getElementById('result').classList.remove('visible');
+  document.getElementById('quiz').style.display = '';
+  renderQuestion();
+  document.getElementById('quiz').scrollIntoView({ behavior: 'smooth' });
+}
+
+function scrollToQuiz() {
+  document.getElementById('quiz').scrollIntoView({ behavior: 'smooth' });
+}
+
+function shareResult() {
+  if (navigator.share) {
+    navigator.share({ title: 'BarMatch — 我的微醺人格', text: '我剛測出了我的微醺人格，你也來試試！', url: window.location.href });
+  } else {
+    navigator.clipboard.writeText(window.location.href).then(() => {
+      alert('連結已複製！快分享給朋友吧 🍸');
+    });
+  }
+}
+
+// Init
+renderQuestion();
+
+// Neon flicker effect on logo
+setInterval(() => {
+  const logos = document.querySelectorAll('.nav-logo, .footer-logo');
+  logos.forEach(l => {
+    l.style.filter = `brightness(${0.9 + Math.random() * 0.15})`;
+  });
+}, 3000);
+
+// Intersection Observer for scroll animations
+const observerTargets = document.querySelectorAll('.pain-card, .bar-card, .result-tag');
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      entry.target.style.opacity = '1';
+      entry.target.style.transform = 'translateY(0)';
+    }
+  });
+}, { threshold: 0.1 });
+
+document.querySelectorAll('.pain-card').forEach((el, i) => {
+  el.style.opacity = '0';
+  el.style.transform = 'translateY(20px)';
+  el.style.transition = `opacity 0.5s ease ${i * 0.1}s, transform 0.5s ease ${i * 0.1}s`;
+  observer.observe(el);
+});
+</script>
+</body>
+</html>
